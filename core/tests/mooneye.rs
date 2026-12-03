@@ -101,7 +101,6 @@ mod mbc1 {
     fn rom_2mb() -> Result<()> { run_mooneye_test(MBC1_DIR, "rom_2Mb.gb") }
 
     #[test]
-
     fn rom_4mb() -> Result<()> { run_mooneye_test(MBC1_DIR, "rom_4Mb.gb") }
 
     #[test]
