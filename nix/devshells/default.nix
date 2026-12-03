@@ -4,7 +4,8 @@
   system,
   pkgs,
 }: let
-  inherit (outputs) lib;
+  inherit (pkgs) lib;
+  packages = outputs.packages.${system};
 
   rustToolchain = with inputs.fenix.packages.${system};
     combine [
@@ -12,6 +13,7 @@
       latest.rustc
       latest.clippy
       latest.rustfmt
+      latest.rust-src
       targets.wasm32-unknown-emscripten.latest.rust-std
     ];
 
@@ -27,25 +29,52 @@
     gnutar
     xz
   ];
-in let
-  x11 = pkgs.callPackage ./x11.nix {
-    inherit commonPackages;
-    platformPackages = lib.x11Packages pkgs;
-    platformFeatures = lib.x11Features;
-  };
-  wayland = pkgs.callPackage ./wayland.nix {
-    inherit commonPackages;
-    platformPackages = lib.waylandPackages pkgs;
-    platformFeatures = lib.waylandFeatures;
-  };
-  drm = pkgs.callPackage ./drm.nix {
-    inherit commonPackages outputs system;
-    platformFeatures = lib.drmFeatures;
-    platformPackages = lib.drmPackages pkgs;
+
+  mkFrontendShell = {
+    name,
+    package,
+    inputsFrom ? [],
+    env ? {},
+  }:
+    pkgs.mkShell {
+      inherit name;
+      # listed before the package inputs, so fenix shadows the cargo and rustc of nixpkgs
+      packages = commonPackages;
+      inputsFrom = [package] ++ inputsFrom;
+
+      env =
+        {
+          DISPLAY_FEATURES = toString package.buildFeatures;
+          NIX_CFLAGS_COMPILE = package.NIX_CFLAGS_COMPILE;
+          LD_LIBRARY_PATH = lib.makeLibraryPath package.buildInputs;
+          RUST_SRC_PATH = "${rustToolchain}/lib/rustlib/src/rust/library";
+        }
+        // env;
+    };
+
+  latex = pkgs.callPackage ./latex.nix {inherit commonPackages;};
+  wasm = pkgs.callPackage ./wasm.nix {inherit rustToolchain;};
+
+  x11 = mkFrontendShell {
+    name = "x11";
+    package = packages.debugger;
+
+    env = {
+      inherit (latex) LATEXMKOPTS;
+      __GLX_VENDOR_LIBRARY_NAME = "mesa";
+    };
   };
 
-  wasm = pkgs.callPackage ./wasm.nix {inherit rustToolchain;};
-  latex = pkgs.callPackage ./latex.nix {inherit commonPackages;};
+  wayland = mkFrontendShell {
+    name = "wayland";
+    inputsFrom = [latex];
+    package = packages.debugger-wayland;
+  };
+
+  drm = mkFrontendShell {
+    name = "drm";
+    package = packages.console;
+  };
 in {
   inherit x11 wayland drm wasm latex;
   default = x11;
