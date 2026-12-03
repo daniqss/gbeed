@@ -77,5 +77,5 @@
   };
 in {
   inherit x11 wayland drm wasm latex;
-  default = x11;
+  default = wayland;
 }
