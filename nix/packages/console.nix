@@ -5,18 +5,22 @@
   clang,
   pkg-config,
   libdrm,
-  drmPackages,
-  drmFeatures,
+  libgbm,
+  mesa,
+  libGL,
+  libglvnd,
+  alsa-lib,
   rustSource,
   # build for the GamePi13: read the buttons from the GPIO header and render on
   # the SPI panel instead of on whichever DRM card raylib happens to open first
   withGamepi13 ? false,
-  ...
 }: let
   inherit ((lib.importTOML ../../frontends/console/Cargo.toml).package) name version description repository;
 
   # pass the panel in compile time, to avoid having to find the DRM cards at runtime
   panelDevice = "/dev/dri/gbeed-panel";
+
+  drmPackages = [libdrm libgbm mesa libGL libglvnd alsa-lib];
 in
   rustPlatform.buildRustPackage {
     pname = name;
@@ -30,7 +34,7 @@ in
 
     nativeBuildInputs = [cmake clang pkg-config rustPlatform.bindgenHook];
     buildInputs = drmPackages;
-    buildFeatures = drmFeatures ++ lib.optional withGamepi13 "gamepi13";
+    buildFeatures = ["raylib/drm" "raylib/opengl_es_20"] ++ lib.optional withGamepi13 "gamepi13";
     cargoBuildFlags = ["-p" name];
 
     # -Wno-error: raylib's vendored jar_mod.h triggers -Wstringop-overflow warnings
